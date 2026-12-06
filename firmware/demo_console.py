@@ -17,6 +17,8 @@ SHOW = ("DEMO,", "NET,", "MEM,", "ERROR", "Guru", "Backtrace", "abort")
 
 
 def keys(port, stop):
+    if not sys.stdin or not sys.stdin.isatty():
+        return  # no interactive console (e.g. output redirected): demo runs, keys unavailable
     if sys.platform == "win32":
         import msvcrt
 
