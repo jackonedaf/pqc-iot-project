@@ -10,10 +10,32 @@ from .protocol import canonical, decode, encode, parse
 from .transport import DOWN, UP, Transport
 
 
+def sniff(incoming, deadline, count):
+    """Show what any broker-side observer gets: metadata in clear, readings only as ciphertext."""
+    shown = 0
+    while shown < count and time.monotonic() < deadline:
+        try:
+            topic, raw = incoming.get(timeout=1)
+        except queue.Empty:
+            continue
+        message = parse(raw)
+        fields = {k: message[k] for k in ("kind", "sid", "seq", "algorithm") if k in message}
+        if "sid" in fields:
+            fields["sid"] = fields["sid"][:12] + "..."
+        if "ciphertext" in message:
+            fields["ciphertext"] = message["ciphertext"][:40] + "..."
+        print(f"{topic} ({len(raw)} B): {json.dumps(fields, ensure_ascii=False)}", flush=True)
+        shown += 1
+    if not shown:
+        raise SystemExit("No traffic observed; keep the sensor running.")
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["replay", "tamper", "kem-tamper"], default="replay")
+    parser.add_argument("--mode", choices=["replay", "tamper", "kem-tamper", "sniff"],
+                        default="replay")
     parser.add_argument("--timeout", type=float, default=45)
+    parser.add_argument("--count", type=int, default=6, help="sniff: messages to show")
     args = parser.parse_args()
     incoming = queue.Queue(maxsize=200)
 
@@ -26,6 +48,9 @@ def main():
     try:
         transport.start()
         deadline = time.monotonic() + args.timeout
+        if args.mode == "sniff":
+            sniff(incoming, deadline, args.count)
+            return
         target_kind = "exchange" if args.mode == "kem-tamper" else "data"
         packet = None
         while time.monotonic() < deadline:
