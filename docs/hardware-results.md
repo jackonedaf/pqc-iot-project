@@ -110,6 +110,7 @@ handshake'ów w każdej konfiguracji (jeden odczyt bez ACK w ciągu 10 s).
 | Brama: duplikat ostatniego rekordu (ponowienie MQTT QoS 1) dostaje ten sam ACK | ponowienia nie są liczone jako ataki (8 w serii ESP32); starsze rekordy nadal odrzucane |
 | Certyfikaty z rozszerzeniami SKI/AKI (RFC 5280) + `--reissue-tls` | działanie z Pythonem 3.13 (ścisła weryfikacja) |
 | `MQTT_BIND` w `.env` | broker dostępny dla urządzeń w sieci hotspota |
+| ESP32: `CONFIG_LWIP_TCP_MSS=536` | przy słabym sygnale (-81…-85 dBm) ramki ~1400 B ginęły przez kilka minut (ping 1400 B: 0/40, 600 B: 39/40), co blokowało handshake; po zmianie 5/5 uruchomień bez nieudanego handshake (wcześniej ok. połowa) |
 | Firmware klienta czeka na komendę startu z portu szeregowego | reset przy zamknięciu portu nie uruchamia drugiego eksperymentu równolegle (wcześniej zafałszowało to jedną serię Pi, powtórzoną) |
 
 ## 5. Wybór scenariusza

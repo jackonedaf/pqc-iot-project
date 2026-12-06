@@ -40,8 +40,9 @@ def main():
         if packet is None:
             raise SystemExit("No matching traffic. Run sensor; kem-tamper requires a new handshake.")
         if args.mode == "replay":
-            # Replay an older record once a newer one of the same session was sent. (A byte-identical
-            # copy of the newest record is treated as an MQTT redelivery and only re-acknowledged.)
+            # Replay an older record once a newer one was sent, in the same session or a later one.
+            # (A byte-identical copy of the newest record is treated as an MQTT redelivery and only
+            # re-acknowledged, so replaying it would prove nothing.)
             newer = None
             while newer is None and time.monotonic() < deadline:
                 try:
@@ -49,12 +50,12 @@ def main():
                 except queue.Empty:
                     continue
                 candidate = parse(raw)
-                if (topic == UP and candidate.get("kind") == "data"
-                        and candidate.get("sid") == packet["sid"]
-                        and candidate.get("seq", -1) > packet["seq"]):
+                if topic == UP and candidate.get("kind") == "data" and (
+                        candidate.get("sid") != packet["sid"]
+                        or candidate.get("seq", -1) > packet["seq"]):
                     newer = candidate
             if newer is None:
-                raise SystemExit("No newer record in the same session; keep the sensor running.")
+                raise SystemExit("No newer record observed; keep the sensor running.")
         # Let the genuine record arrive first, then inject a single bounded adversarial packet.
         time.sleep(.5)
         while not incoming.empty():
