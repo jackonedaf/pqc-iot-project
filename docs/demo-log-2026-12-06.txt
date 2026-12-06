@@ -1,0 +1,57 @@
+20:23:39.485 [demo] ===== 1. Start: Wi-Fi, NTP, MQTT/TLS i pierwsza sesja ML-KEM-768 =====
+20:23:40.065 [esp32] READY -> start trybu demo
+20:23:48.704 [esp32] wifi,-79,11
+20:23:50.352 [esp32] time,1796585030
+20:23:50.797 [esp32] tcp_nodelay,54,ok
+20:23:50.803 [esp32] mqtt_ready
+20:23:50.810 [esp32] pamiec po connected: wolna sterta 54 KB, minimum 47 KB, szczyt stosu 2 KB
+20:23:50.816 [esp32] tryb demonstracyjny: klawisze 1=x25519 2=ml-kem-768 3=hqc-128
+20:23:50.906 [esp32] sesja ml-kem-768 zestawiona: handshake 89 ms (obliczenia na ESP32 12 ms), offer 1904 B, exchange 1701 B
+20:23:50.909 [esp32] pamiec po ml-kem-768: wolna sterta 53 KB, minimum 47 KB, szczyt stosu 14 KB
+20:23:50.928 [esp32] odczyt #1: 21.71 C, 41.53 % | AES-256-GCM 297 B | potwierdzony, RTT 20.0 ms
+20:23:53.999 [esp32] odczyt #2: 23.63 C, 49.13 % | AES-256-GCM 297 B | potwierdzony, RTT 19.3 ms
+20:23:57.029 [esp32] odczyt #3: 23.15 C, 45.37 % | AES-256-GCM 297 B | potwierdzony, RTT 28.4 ms
+20:23:57.030 [demo] ===== 2. Co widzi broker (konto podsluchujace) =====
+20:24:00.057 [esp32] odczyt #4: 22.30 C, 40.85 % | AES-256-GCM 297 B | potwierdzony, RTT 24.2 ms
+20:24:03.078 [esp32] odczyt #5: 21.29 C, 43.11 % | AES-256-GCM 297 B | potwierdzony, RTT 18.3 ms
+20:24:06.111 [esp32] odczyt #6: 23.01 C, 42.20 % | AES-256-GCM 297 B | potwierdzony, RTT 30.0 ms
+20:24:06.431 [atak] pqc/v1/sensor-01/up (297 B): {"kind": "data", "sid": "20097d468b8e...", "seq": 5, "algorithm": "ml-kem-768", "ciphertext": "BPan1afA05XVukJauQA/Bo4jMceQFmcLPTJDCQCv..."}
+20:24:06.431 [atak] pqc/v1/sensor-01/down (226 B): {"kind": "ack", "sid": "20097d468b8e...", "seq": 5, "algorithm": "ml-kem-768", "ciphertext": "HG58nJ0iFVnDsoF91kLoL0Q3sAyUSEPMZ0xKCgEX..."}
+20:24:06.431 [atak] pqc/v1/sensor-01/up (297 B): {"kind": "data", "sid": "20097d468b8e...", "seq": 6, "algorithm": "ml-kem-768", "ciphertext": "jbFkoZIUEDiesivotbiXMM3fMdknrQxb25avk4u6..."}
+20:24:06.431 [atak] pqc/v1/sensor-01/down (226 B): {"kind": "ack", "sid": "20097d468b8e...", "seq": 6, "algorithm": "ml-kem-768", "ciphertext": "LCc2/CBcqc4XTo7isDPEDvdj/05K5xDBVqs45HEI..."}
+20:24:06.431 [demo] ===== 3. Zmiana algorytmu: klawisz 3 -> hqc-128 =====
+20:24:06.458 [esp32] zmiana algorytmu na hqc-128
+20:24:07.315 [esp32] sesja hqc-128 zestawiona: handshake 850 ms (obliczenia na ESP32 653 ms), offer 3322 B, exchange 6158 B
+20:24:07.317 [esp32] pamiec po hqc-128: wolna sterta 53 KB, minimum 34 KB, szczyt stosu 51 KB
+20:24:07.350 [esp32] odczyt #1: 22.29 C, 42.83 % | AES-256-GCM 294 B | potwierdzony, RTT 31.6 ms
+20:24:10.374 [esp32] odczyt #2: 22.67 C, 40.60 % | AES-256-GCM 294 B | potwierdzony, RTT 20.2 ms
+20:24:10.374 [demo] ===== 3. Zmiana algorytmu: klawisz 1 -> x25519 =====
+20:24:10.420 [esp32] zmiana algorytmu na x25519
+20:24:10.498 [esp32] sesja x25519 zestawiona: handshake 69 ms (obliczenia na ESP32 34 ms), offer 365 B, exchange 289 B
+20:24:10.501 [esp32] pamiec po x25519: wolna sterta 53 KB, minimum 34 KB, szczyt stosu 51 KB
+20:24:10.521 [esp32] odczyt #1: 23.66 C, 49.16 % | AES-256-GCM 293 B | potwierdzony, RTT 23.2 ms
+20:24:13.543 [esp32] odczyt #2: 22.56 C, 42.80 % | AES-256-GCM 293 B | potwierdzony, RTT 20.4 ms
+20:24:13.544 [demo] ===== 3. Zmiana algorytmu: klawisz 2 -> ml-kem-768 =====
+20:24:13.590 [esp32] zmiana algorytmu na ml-kem-768
+20:24:13.653 [esp32] sesja ml-kem-768 zestawiona: handshake 55 ms (obliczenia na ESP32 12 ms), offer 1905 B, exchange 1701 B
+20:24:13.656 [esp32] pamiec po ml-kem-768: wolna sterta 53 KB, minimum 34 KB, szczyt stosu 51 KB
+20:24:13.671 [esp32] odczyt #1: 21.43 C, 41.34 % | AES-256-GCM 297 B | potwierdzony, RTT 20.3 ms
+20:24:16.696 [esp32] odczyt #2: 21.15 C, 43.20 % | AES-256-GCM 297 B | potwierdzony, RTT 18.3 ms
+20:24:16.696 [demo] ===== 4. Atak: zmiana 1 bitu szyfrogramu (tamper) =====
+20:24:19.738 [esp32] odczyt #3: 23.13 C, 45.44 % | AES-256-GCM 297 B | potwierdzony, RTT 39.3 ms
+20:24:22.762 [esp32] odczyt #4: 21.23 C, 43.81 % | AES-256-GCM 297 B | potwierdzony, RTT 22.3 ms
+20:24:25.511 [atak] {"attack": "tamper", "matching_ack_observed": false, "note": "Confirm rejection counter/log in gateway; ACK absence alone is not proof."}
+20:24:25.511 [demo] ===== 5. Atak: powtorzenie starszego pakietu (replay) =====
+20:24:25.871 [esp32] odczyt #5: 23.15 C, 48.40 % | AES-256-GCM 297 B | potwierdzony, RTT 56.4 ms
+20:24:28.905 [esp32] odczyt #6: 23.39 C, 42.98 % | AES-256-GCM 297 B | potwierdzony, RTT 34.4 ms
+20:24:31.933 [esp32] odczyt #7: 20.49 C, 48.77 % | AES-256-GCM 297 B | potwierdzony, RTT 22.4 ms
+20:24:34.733 [atak] {"attack": "replay", "matching_ack_observed": false, "note": "Confirm rejection counter/log in gateway; ACK absence alone is not proof."}
+20:24:34.968 [esp32] odczyt #8: 23.72 C, 41.60 % | AES-256-GCM 297 B | potwierdzony, RTT 32.3 ms
+20:24:35.545 [demo] ===== 6. Log bramy z tego przebiegu =====
+20:24:35.867 [brama] 2026-12-06 20:23:50,868 INFO Session established: ml-kem-768
+20:24:35.867 [brama] 2026-12-06 20:24:07,299 INFO Session established: hqc-128
+20:24:35.867 [brama] 2026-12-06 20:24:10,477 INFO Session established: x25519
+20:24:35.867 [brama] 2026-12-06 20:24:13,633 INFO Session established: ml-kem-768
+20:24:35.867 [brama] 2026-12-06 20:24:23,240 WARNING Rejected packet (2): InvalidTag
+20:24:35.867 [brama] 2026-12-06 20:24:32,409 WARNING Rejected packet (3): ProtocolError
+20:24:35.867 [demo] zapisano results\demo\demo-log.txt
