@@ -163,15 +163,27 @@ export AUTH_KEY_FILE=<sciezka-do-auth.key-urzadzenia>
 python -m pqc_iot.device --algorithm hqc-128 --count 100
 ```
 
-Dla połączenia z innego hosta świadomie zmień mapowanie portu i wystaw certyfikat z SAN odpowiadającym
-adresowi/DNS brokera; domyślny certyfikat obsługuje tylko `mosquitto`, `localhost`, `127.0.0.1`.
-Nie wyłączaj weryfikacji TLS. Uruchom też benchmark bezpośrednio na Pi, aby porównać CPU/RSS z Dockerem.
+Aby urządzenia z sieci (np. hotspota laptopa) dotarły do brokera, ustaw w `.env`
+`MQTT_BIND=<adres-laptopa-w-tej-sieci>` i `docker compose up -d mosquitto`. Certyfikat jest wystawiony
+na nazwę `mosquitto`, więc na Pi dodaj do `/etc/hosts` wpis `<adres-laptopa> mosquitto` (weryfikacja
+TLS pozostaje włączona). Seria pomiarowa z rotacją algorytmów: `scripts/pi_final_series.sh`.
+Środowiska utworzone przed 6.12.2026 mają certyfikaty odrzucane przez Pythona 3.13; wymień je bez
+zmiany haseł i PSK: `docker compose run --rm --no-deps provision python -m pqc_iot.provision
+--root /runtime --reissue-tls`, a następnie wgraj nowy `runtime/public/ca.crt` w integracji MQTT HA.
 
-ESP32 wymaga osobnej implementacji w firmware i fizycznej walidacji pamięci. Ten projekt realizuje
-opisany w PDF **wariant bramy zapasowej**: kryptografia PQC może działać na Raspberry Pi, a ESP32
-dostarczać odczyty do tej bramy przez osobno zabezpieczony kanał. Obecnie wejściem są dane symulowane;
-transport ESP32 → Pi i firmware nie są zaimplementowane. Nie przypisujemy temu odcinkowi ochrony PQC.
-Kolejność pomiarów sprzętowych i szablon raportu: [metodyka](docs/experiments.md).
+ESP32 (`firmware/`, PlatformIO + ESP-IDF):
+
+- `esp32-kem-bench`: natywny benchmark ML-KEM-768, HQC-128 (PQClean) i X25519 (mbedTLS, Monocypher):
+  czasy i szczyt stosu każdej operacji.
+- `esp32-pqc-client`: pełny klient protokołu w C (Wi-Fi, MQTT/TLS, HMAC, KEM, HKDF, AES-GCM)
+  rozmawiający z niezmienioną bramą. Przed budową: `wifi.json` (wzór `wifi.json.example`) i
+  `python make_secrets.py` (tworzy ignorowany przez Git `src/secrets.h` z tożsamości `sensor-01`).
+  Firmware czeka na komendę startu; uruchamia go `python ../read_results.py`.
+- Wariant `esp32dev-hqc-static` przenosi bufor Karatsuby HQC ze stosu do pamięci statycznej.
+
+Wyniki, optymalizacje i wybór scenariusza: [wyniki sprzętowe](docs/hardware-results.md).
+HQC-128 działa natywnie na ESP32 bez PSRAM razem z Wi-Fi i TLS, więc wariant bramy zapasowej
+z koncepcji nie jest konieczny. Kolejność pomiarów i szablon raportu: [metodyka](docs/experiments.md).
 
 ## Rozwój i diagnostyka
 

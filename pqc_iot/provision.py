@@ -56,6 +56,59 @@ def prepare_runtime_access(root):
             os.chown(path, -1, gid)
 
 
+def issue_tls(root):
+    """Create the private CA and broker certificate (RFC 5280 key identifiers included, which
+    strict verifiers such as Python 3.13's default context require)."""
+    now = dt.datetime.now(dt.timezone.utc)
+    ca_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "PQC IoT Lab CA")])
+    ca_ski = x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key())
+    ca = (x509.CertificateBuilder().subject_name(ca_name).issuer_name(ca_name)
+          .public_key(ca_key.public_key()).serial_number(x509.random_serial_number())
+          .not_valid_before(now - dt.timedelta(minutes=5))
+          .not_valid_after(now + dt.timedelta(days=3650))
+          .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+          .add_extension(x509.KeyUsage(False, False, False, False, False, True, True, False, False),
+                         critical=True)
+          .add_extension(ca_ski, critical=False)
+          .sign(ca_key, hashes.SHA256()))
+    server_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    cert = (x509.CertificateBuilder()
+            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "mosquitto")]))
+            .issuer_name(ca_name).public_key(server_key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - dt.timedelta(minutes=5))
+            .not_valid_after(now + dt.timedelta(days=825))
+            .add_extension(x509.SubjectAlternativeName([
+                x509.DNSName("mosquitto"), x509.DNSName("localhost"),
+                x509.IPAddress(ipaddress.ip_address("127.0.0.1")),
+            ]), critical=False)
+            .add_extension(x509.KeyUsage(True, False, True, False, False, False, False, False,
+                                         False), critical=True)
+            .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), False)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(server_key.public_key()),
+                           critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(ca_ski),
+                           critical=False)
+            .sign(ca_key, hashes.SHA256()))
+    for path, key, uid in (("ca/ca.key", ca_key, 10001), ("broker/server.key", server_key, 1883)):
+        write(root / path, key.private_bytes(serialization.Encoding.PEM,
+              serialization.PrivateFormat.PKCS8, serialization.NoEncryption()), uid=uid)
+    for path in ("public/ca.crt", "broker/ca.crt"):
+        write(root / path, ca.public_bytes(serialization.Encoding.PEM), mode=0o644, uid=1883)
+    write(root / "broker/server.crt", cert.public_bytes(serialization.Encoding.PEM), 0o644, 1883)
+
+
+def reissue_tls(root):
+    """Replace only the CA and broker certificate; MQTT passwords and the device PSK are kept.
+    Clients must be given the new public/ca.crt (Home Assistant: re-upload it)."""
+    root = Path(root)
+    if not (root / "manifest.json").exists():
+        raise RuntimeError("Nothing to reissue: run provisioning first")
+    issue_tls(root)
+    print("Reissued CA and broker certificate; passwords and PSK unchanged.")
+
+
 def provision(root):
     root = Path(root)
     manifest = root / "manifest.json"
@@ -94,36 +147,7 @@ def provision(root):
         else:
             write(root / folder / "mqtt.json", json.dumps({"username": username, "password": password}))
     write(root / "broker/passwords", "\n".join(passwords) + "\n", uid=1883)
-    now = dt.datetime.now(dt.timezone.utc)
-    ca_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
-    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "PQC IoT Lab CA")])
-    ca = (x509.CertificateBuilder().subject_name(ca_name).issuer_name(ca_name)
-          .public_key(ca_key.public_key()).serial_number(x509.random_serial_number())
-          .not_valid_before(now - dt.timedelta(minutes=5))
-          .not_valid_after(now + dt.timedelta(days=3650))
-          .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
-          .add_extension(x509.KeyUsage(False, False, False, False, False, True, True, False, False),
-                         critical=True)
-          .sign(ca_key, hashes.SHA256()))
-    server_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
-    cert = (x509.CertificateBuilder()
-            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "mosquitto")]))
-            .issuer_name(ca_name).public_key(server_key.public_key())
-            .serial_number(x509.random_serial_number())
-            .not_valid_before(now - dt.timedelta(minutes=5))
-            .not_valid_after(now + dt.timedelta(days=825))
-            .add_extension(x509.SubjectAlternativeName([
-                x509.DNSName("mosquitto"), x509.DNSName("localhost"),
-                x509.IPAddress(ipaddress.ip_address("127.0.0.1")),
-            ]), critical=False)
-            .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), False)
-            .sign(ca_key, hashes.SHA256()))
-    for path, key, uid in (("ca/ca.key", ca_key, 10001), ("broker/server.key", server_key, 1883)):
-        write(root / path, key.private_bytes(serialization.Encoding.PEM,
-              serialization.PrivateFormat.PKCS8, serialization.NoEncryption()), uid=uid)
-    for path in ("public/ca.crt", "broker/ca.crt"):
-        write(root / path, ca.public_bytes(serialization.Encoding.PEM), mode=0o644, uid=1883)
-    write(root / "broker/server.crt", cert.public_bytes(serialization.Encoding.PEM), 0o644, 1883)
+    issue_tls(root)
     files = sorted(str(p.relative_to(root)).replace("\\", "/") for p in root.rglob("*") if p.is_file())
     write(manifest, json.dumps({"version": 1, "files": files}, indent=2))
     prepare_results(root)
@@ -133,4 +157,10 @@ def provision(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", default="runtime")
-    provision(parser.parse_args().root)
+    parser.add_argument("--reissue-tls", action="store_true",
+                        help="replace CA and broker certificate, keep passwords and PSK")
+    args = parser.parse_args()
+    if args.reissue_tls:
+        reissue_tls(args.root)
+    else:
+        provision(args.root)

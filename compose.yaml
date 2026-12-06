@@ -39,7 +39,7 @@ services:
       provision:
         condition: service_completed_successfully
     ports:
-      - "127.0.0.1:${MQTT_TLS_PORT:-8883}:8883"
+      - "${MQTT_BIND:-127.0.0.1}:${MQTT_TLS_PORT:-8883}:8883"
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro,z
       - ./mosquitto/acl:/mosquitto/config/acl:ro,z
