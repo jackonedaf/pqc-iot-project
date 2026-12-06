@@ -10,10 +10,22 @@ runtime/
 results/*
 !results/.gitkeep
 
+# Local operating-system and editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
 # ESP32 firmware build output
 firmware/*/.pio/
 firmware/*/sdkconfig.*
 !firmware/*/sdkconfig.defaults
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/compile_commands.json
 runtime-backup*/
 firmware/*/src/secrets.h
 firmware/*/wifi.json
