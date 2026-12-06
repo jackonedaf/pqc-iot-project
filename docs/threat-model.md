@@ -46,6 +46,9 @@ hello przyjmowane najwyżej raz na sekundę. Wszystkie wiadomości mają limit r
   i niezależny audyt nie są zrealizowane. Atakujący może zagłuszyć ruch lub zerwać dostępność.
 - Brak ACK powoduje nowy handshake; odczyt mógł już dotrzeć do HA. Protokół zapewnia odrzucenie replay
   w ramach sesji, nie transakcyjne exactly-once dostarczenie całego systemu.
+- Bajtowo identyczna kopia ostatniego przyjętego rekordu (ponowienie MQTT QoS 1 po utracie PUBACK)
+  dostaje ponownie te same bajty ACK i nie zmienia stanu; nie jest liczona jako odrzucenie.
+  Napastnik powtarzający ostatni rekord uzyska więc jedynie kopię znanego mu już ACK.
 - Konto atakującego nie ma prawa do stanów HA, ale może zatruwać retained transport lub blokować
   wymianę; są to scenariusze dostępności, nie obejście AEAD.
 - Python, HQC i biblioteki natywne to prototyp badawczy, bez deklaracji zgodności FIPS lub audytu.
@@ -59,6 +62,7 @@ hello przyjmowane najwyżej raz na sekundę. Wszystkie wiadomości mają limit r
 | Oferta z poprzedniego hello | Niezgodność nonce | Test automatyczny |
 | Manipulacja exchange | Błąd HMAC przed dekapsulacją | Test + kem-tamper |
 | Zmiana szyfrogramu lub AAD | Błąd GCM / nagłówka, sekwencja nieprzyjęta | Test + tamper |
-| Powtórzenie telemetrii | Odrzucenie, brak drugiego stanu | Test + replay |
+| Powtórzenie starszego rekordu | Odrzucenie, brak drugiego stanu | Test + replay |
+| Duplikat ostatniego rekordu (QoS 1) | Ten sam ACK ponownie, brak zmiany stanu | Test automatyczny |
 | Restart/wygaśnięcie sesji | Stary pakiet odrzucony | Test automatyczny |
 | Atakujący publikuje stan HA | MQTT PUBACK Not authorized | Smoke integracyjny |

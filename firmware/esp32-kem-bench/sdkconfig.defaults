@@ -1,0 +1,15 @@
+# Benchmark build: optimise for speed, full CPU clock, 1 ms scheduler tick.
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# Long-running crypto must not be interrupted by the task watchdog.
+CONFIG_ESP_TASK_WDT_EN=n
+CONFIG_ESP_TASK_WDT_INIT=n
+
+# Detect stack overflow reliably instead of corrupting memory silently.
+CONFIG_FREERTOS_CHECK_STACKOVERFLOW_CANARY=y
+CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK=y
+
+CONFIG_MBEDTLS_ECP_DP_CURVE25519_ENABLED=y

@@ -9,3 +9,11 @@ __pycache__/
 runtime/
 results/*
 !results/.gitkeep
+
+# ESP32 firmware build output
+firmware/*/.pio/
+firmware/*/sdkconfig.*
+!firmware/*/sdkconfig.defaults
+runtime-backup*/
+firmware/*/src/secrets.h
+firmware/*/wifi.json
