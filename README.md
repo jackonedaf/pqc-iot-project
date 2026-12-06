@@ -173,13 +173,24 @@ zmiany haseł i PSK: `docker compose run --rm --no-deps provision python -m pqc_
 
 ESP32 (`firmware/`, PlatformIO + ESP-IDF):
 
-- `esp32-kem-bench`: natywny benchmark ML-KEM-768, HQC-128 (PQClean) i X25519 (mbedTLS, Monocypher):
-  czasy i szczyt stosu każdej operacji.
+- `esp32-kem-bench`: natywny benchmark ML-KEM-512/768/1024, HQC-128/192/256 oraz kontrolny
+  X25519 (mbedTLS, Monocypher). Zbiera 100 próbek każdej operacji ML-KEM i HQC-128, 60 HQC-192
+  oraz 20 HQC-256 w wariancie statycznym (20 dla X25519). Wariant stosowy jawnie pomija HQC-192
+  i HQC-256, które przekroczyły dostępny stos w próbie na ESP32-A; wariant statyczny wymaga
+  co najmniej 96 KiB stosu dla HQC-192 i 112 KiB dla HQC-256. Na ESP32-A wariant HQC-256
+  przekroczył stos nawet przy 100 KiB, więc przy obecnej pamięci jest jawnie pomijany.
+  Logger `firmware/read_results.py` zapisuje surowe i częściowe wyniki do CSV; `scripts/plot_esp32_kem.py`
+  tworzy statystyki i boxploty z wąsami. Zakładana macierz (dwie płytki, wariant stosowy i HQC
+  static) daje maksymalnie 5280 próbek operacji PQC; jawne rekordy `SKIP` obniżają tę liczbę
+  (pominięte HQC-256 to 60 próbek na płytkę). Szacowany czas serii to 30–60 minut i wymaga
+  sprawdzenia na rzeczywistych płytkach.
 - `esp32-pqc-client`: pełny klient protokołu w C (Wi-Fi, MQTT/TLS, HMAC, KEM, HKDF, AES-GCM)
   rozmawiający z niezmienioną bramą. Przed budową: `wifi.json` (wzór `wifi.json.example`) i
   `python make_secrets.py` (tworzy ignorowany przez Git `src/secrets.h` z tożsamości `sensor-01`).
   Firmware czeka na komendę startu; uruchamia go `python ../read_results.py`.
-- Wariant `esp32dev-hqc-static` przenosi bufor Karatsuby HQC ze stosu do pamięci statycznej.
+- Wariant `esp32dev-hqc-static` przenosi scratch Karatsuby HQC ze stosu do wspólnego bufora
+  statycznego 72 080 B, współdzielonego sekwencyjnie przez poziomy HQC; ML-KEM pozostaje
+  identyczny w obu buildach.
 
 Wyniki, optymalizacje i wybór scenariusza: [wyniki sprzętowe](docs/hardware-results.md).
 HQC-128 działa natywnie na ESP32 bez PSRAM razem z Wi-Fi i TLS, więc wariant bramy zapasowej
