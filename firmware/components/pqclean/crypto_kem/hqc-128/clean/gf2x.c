@@ -190,22 +190,23 @@ static void reduce(uint64_t *o, const uint64_t *a) {
  * @param[in] v2 Pointer to the second polynomial
  */
 #ifdef PQCLEAN_HQC_STATIC_SCRATCH
-/* Laboratory build option (not part of PQClean): the 22 KB Karatsuba scratch lives in static
- * memory instead of the caller's stack. Not reentrant; wiped after every multiplication. */
+#include "hqc_static_scratch.h"
 #include <string.h>
-static uint64_t hqc_mul_stack[VEC_N_SIZE_64 << 3];
-static uint64_t hqc_mul_o_karat[VEC_N_SIZE_64 << 1];
+_Static_assert(VEC_N_SIZE_64 <= PQCLEAN_HQC_STATIC_SCRATCH_MAX_N_WORDS,
+               "shared HQC scratch is too small");
 
 void PQCLEAN_HQC128_CLEAN_vect_mul(uint64_t *o, const uint64_t *v1, const uint64_t *v2) {
-    uint64_t *stack = hqc_mul_stack;
-    uint64_t *o_karat = hqc_mul_o_karat;
-    memset(hqc_mul_stack, 0, sizeof hqc_mul_stack);
-    memset(hqc_mul_o_karat, 0, sizeof hqc_mul_o_karat);
+    uint64_t *stack = pqclean_hqc_static_mul_stack;
+    uint64_t *o_karat = pqclean_hqc_static_mul_o_karat;
+    size_t stack_bytes = (VEC_N_SIZE_64 << 3) * sizeof(*stack);
+    size_t o_bytes = (VEC_N_SIZE_64 << 1) * sizeof(*o_karat);
+    memset(stack, 0, stack_bytes);
+    memset(o_karat, 0, o_bytes);
 
     karatsuba(o_karat, v1, v2, VEC_N_SIZE_64, stack);
     reduce(o, o_karat);
-    memset(hqc_mul_stack, 0, sizeof hqc_mul_stack);
-    memset(hqc_mul_o_karat, 0, sizeof hqc_mul_o_karat);
+    memset(stack, 0, stack_bytes);
+    memset(o_karat, 0, o_bytes);
 }
 #else
 void PQCLEAN_HQC128_CLEAN_vect_mul(uint64_t *o, const uint64_t *v1, const uint64_t *v2) {
