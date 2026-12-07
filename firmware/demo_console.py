@@ -1,0 +1,63 @@
+import argparse
+import sys
+import threading
+import time
+
+import serial
+
+SHOW = ("DEMO,", "NET,", "MEM,", "ERROR", "Guru", "Backtrace", "abort")
+
+
+def keys(port, stop):
+    if not sys.stdin or not sys.stdin.isatty():
+        return  
+    if sys.platform == "win32":
+        import msvcrt
+
+        while not stop.is_set():
+            if msvcrt.kbhit():
+                key = msvcrt.getwch()
+                if key.lower() == "q":
+                    stop.set()
+                elif key in "123":
+                    port.write(key.encode())
+            time.sleep(0.05)
+    else:  
+        for line in sys.stdin:
+            key = line.strip()[:1]
+            if key.lower() == "q":
+                stop.set()
+                return
+            if key in ("1", "2", "3"):
+                port.write(key.encode())
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", default="COM6")
+    args = parser.parse_args()
+    stop = threading.Event()
+    with serial.Serial(args.port, 115200, timeout=0.5) as port:
+        port.dtr = False
+        port.rts = True  
+        time.sleep(0.2)
+        port.rts = False
+        print("Klawisze: 1 = X25519, 2 = ML-KEM-768, 3 = HQC-128, q = koniec\n", flush=True)
+        threading.Thread(target=keys, args=(port, stop), daemon=True).start()
+        while not stop.is_set():
+            line = port.readline().decode("utf-8", errors="replace").strip()
+            if line == "READY":
+                port.write(b"D")
+                print("ESP32 uruchomiony, laczenie z Wi-Fi i brokerem...", flush=True)
+            elif line.startswith(SHOW):
+                text = line.split(",", 1)[1] if line.startswith(("DEMO,", "NET,", "MEM,")) else line
+                prefix = {"NET": "[siec] ", "MEM": "[pamiec] "}.get(line.split(",")[0], "")
+                if line.startswith("MEM,"):
+                    parts = line.split(",")
+                    text = (f"po {parts[1]}: wolna sterta {int(parts[2]) // 1024} KB, minimum "
+                            f"{int(parts[3]) // 1024} KB, szczyt stosu {int(parts[5]) // 1024} KB")
+                print(time.strftime("%H:%M:%S ") + prefix + text, flush=True)
+
+
+if __name__ == "__main__":
+    main()

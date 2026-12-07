@@ -1,0 +1,19 @@
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# HQC-128 runs for hundreds of milliseconds; do not let the task watchdog fire.
+CONFIG_ESP_TASK_WDT_EN=n
+CONFIG_ESP_TASK_WDT_INIT=n
+
+CONFIG_FREERTOS_CHECK_STACKOVERFLOW_CANARY=y
+CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK=y
+
+CONFIG_MBEDTLS_HKDF_C=y
+CONFIG_MBEDTLS_ECP_DP_CURVE25519_ENABLED=y
+
+# On a weak link to the Windows hotspot (-80 dBm) full-size frames are lost for minutes at a time
+# (1400 B pings 0/40, 600 B fine), which stalls MQTT/TLS. Smaller TCP segments, advertised to the
+# broker as MSS, keep every frame short.
+CONFIG_LWIP_TCP_MSS=536

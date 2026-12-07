@@ -21,6 +21,8 @@ class Gateway:
         self.pending = None
         self.session = None
         self.rejected = 0
+        self.duplicates = 0
+        self.last_accepted = None 
         self.last_data = 0
         self.last_hello = 0
         self.seen_nonces = {}
@@ -49,11 +51,17 @@ class Gateway:
             session = accept_exchange(offer, private, message, self.psk)
             self.pending = None
             self.session = session
+            self.last_accepted = None
             self.publish(DOWN, session.seal("ready", 0, {"ready": True}, "down"))
             LOG.info("Session established: %s", session.algorithm)
         elif kind == "data":
             if self.session is None:
                 raise ProtocolError("no session")
+            if self.last_accepted and bytes(raw) == self.last_accepted[0]:
+                self.duplicates += 1
+                self.publish(DOWN, self.last_accepted[1])
+                LOG.info("Duplicate of last record re-acknowledged (%d)", self.duplicates)
+                return
             payload = self.session.open(message)
             validate_telemetry(payload)
             latency = (time.time() - payload["ts"]) * 1000
@@ -62,7 +70,9 @@ class Gateway:
                      "clock_latency_ms": round(latency, 3), "rejected_packets": self.rejected}
             self.publish(STATE, state, retain=True)
             self.publish(AVAILABILITY, "online", retain=True)
-            self.publish(DOWN, self.session.seal("ack", message["seq"], {"accepted": True}, "down"))
+            ack = self.session.seal("ack", message["seq"], {"accepted": True}, "down")
+            self.publish(DOWN, ack)
+            self.last_accepted = (bytes(raw), ack)
             self.last_data = now
             append_csv("gateway.csv", {"timestamp": time.time(), "algorithm": self.session.algorithm,
                        "sid": self.session.sid, "sequence": message["seq"], "wire_bytes": len(raw),

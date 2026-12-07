@@ -1,9 +1,3 @@
-"""Versioned, PSK-authenticated handshake and directional AEAD records.
-
-PSKs are provisioned offline. Broker credentials are separate from these keys.
-The gateway's fresh offer binds the algorithm, device, client nonce and public key.
-"""
-
 import base64
 import hashlib
 import hmac
