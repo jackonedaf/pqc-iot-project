@@ -1,11 +1,3 @@
-"""Reset the ESP32, start the experiment, collect its CSV lines from serial and save them.
-
-Closing the port resets the board again; firmware that prints READY then waits for "S" and
-stays idle, so the experiment never repeats on its own.
-
-Usage: python read_results.py --port COM6 --output ../results/esp32-kem.csv
-"""
-
 import argparse
 import csv
 import sys
@@ -18,7 +10,6 @@ PANIC_MARKERS = ("Guru Meditation", "stack overflow", "abort()", "ERROR,", "Back
 
 
 def reset(port):
-    # CP210x boards: EN is wired to RTS; pulse it with IO0 (DTR) released to boot the app.
     port.dtr = False
     port.rts = True
     time.sleep(0.2)
@@ -42,7 +33,7 @@ def main():
             if not line:
                 continue
             print(line, flush=True)
-            if line == "READY":  # client firmware waits for an explicit start command
+            if line == "READY":  
                 port.write(b"S")
                 continue
             if line == "BEGIN":

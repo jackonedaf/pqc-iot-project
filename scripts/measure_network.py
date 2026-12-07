@@ -1,5 +1,3 @@
-"""Serial algorithm/payload matrix against an already running Compose laboratory."""
-
 import argparse
 import subprocess
 

@@ -1,19 +1,3 @@
-/*
- * ESP32 sensor for the MQTT + PQC laboratory. Speaks the same protocol as pqc_iot/device.py so the
- * unchanged Python gateway accepts it:
- *   hello -> offer -> exchange (each HMAC-SHA256 with the device PSK) -> ready
- *   HKDF-SHA256(secret, salt = SHA-256(canonical {"exchange","offer"})) -> up/down AES-256-GCM keys
- *   data #n (AES-GCM, nonce = 0^4 || n, AAD = canonical header) -> ack #n
- *
- * JSON is canonical (sorted keys, no spaces). Messages we sign carry integer timestamps so the
- * gateway's re-serialisation is byte-identical; messages we receive are verified on their raw
- * bytes with the "mac"/"ciphertext" member cut out.
- *
- * Experiment (algorithm order rotated every round so Wi-Fi disturbances hit all KEMs alike):
- *   1. HS_ROUNDS rounds of one fresh handshake per KEM;
- *   2. for each padding size and KEM: one handshake, then RTT_COUNT telemetry round trips.
- * Output: CSV-like lines (INFO, NET, MEM, HS, HSFAIL, RTT, RTTFAIL) ending with DONE.
- */
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,20 +36,19 @@
 #define TOPIC_DOWN "pqc/v1/" DEVICE "/down"
 #define MSG_MAX 8192
 #ifndef PROTO_STACK
-#define PROTO_STACK (64 * 1024) /* client only encapsulates: HQC-128 peak ~53 KB */
+#define PROTO_STACK (64 * 1024) 
 #endif
 #define TIMEOUT_MS 10000
 #define HS_ROUNDS 30
 #define RTT_COUNT 40
 #define RTT_INTERVAL_MS 200
-#define HELLO_GAP_MS 1200 /* gateway accepts at most one hello per second */
+#define HELLO_GAP_MS 1200 
 #define SESSION_RENEW_US (180LL * 1000000)
 #define PADDING_MAX 4096
 
 static const char *ALGORITHMS[] = {"x25519", "ml-kem-768", "hqc-128"};
 static const int PADDINGS[] = {0, 1024, 4096};
 
-/* ---------------------------------------------------------------- global state */
 
 static EventGroupHandle_t g_events;
 #define EV_WIFI BIT0
@@ -88,13 +71,12 @@ typedef struct {
 
 static session_t g_session;
 
-/* Large buffers live in .bss so the task stack is left to the KEM implementations. */
+
 static char g_offer[MSG_MAX], g_exchange[MSG_MAX], g_out[MSG_MAX], g_work[MSG_MAX];
 static char g_b64[6144];
 static char g_payload[PADDING_MAX + 160];
 static uint8_t g_pk[2400], g_ct[4433], g_ss[64], g_buf[4600];
 
-/* ---------------------------------------------------------------- small helpers */
 
 static void hexify(const uint8_t *in, size_t n, char *out) {
     static const char digits[] = "0123456789abcdef";
@@ -124,7 +106,6 @@ static int b64_decode(const char *in, size_t n, uint8_t *out, size_t cap) {
     return (int)olen;
 }
 
-/* Value of a string member "key":"value" (our peers never escape characters in these values). */
 static int json_str(const char *json, const char *key, char *out, size_t cap) {
     char pattern[32];
     snprintf(pattern, sizeof pattern, "\"%s\":\"", key);
@@ -148,7 +129,6 @@ static int json_int(const char *json, const char *key, long long *value) {
     return end == start + strlen(pattern) ? -1 : 0;
 }
 
-/* Copy json without the string member "key":"...", keeping it canonical. */
 static int json_without(const char *json, const char *key, char *out, size_t cap) {
     char pattern[32];
     snprintf(pattern, sizeof pattern, "\"%s\":\"", key);
@@ -157,8 +137,8 @@ static int json_without(const char *json, const char *key, char *out, size_t cap
     const char *end = strchr(start + strlen(pattern), '"');
     if (!end) return -1;
     end++;
-    if (*end == ',') end++;            /* member followed by another one */
-    else if (start[-1] == ',') start--; /* last member: drop the preceding comma */
+    if (*end == ',') end++;            
+    else if (start[-1] == ',') start--; 
     size_t head = start - json, tail = strlen(end);
     if (head + tail + 1 > cap) return -1;
     memcpy(out, json, head);
@@ -168,14 +148,13 @@ static int json_without(const char *json, const char *key, char *out, size_t cap
 
 typedef struct {
     const char *key;
-    const char *value; /* JSON fragment: already quoted string or number */
+    const char *value; 
 } member_t;
 
 static int member_cmp(const void *a, const void *b) {
     return strcmp(((const member_t *)a)->key, ((const member_t *)b)->key);
 }
 
-/* Canonical JSON object, like json.dumps(sort_keys=True, separators=(",", ":")). */
 static int canonical(member_t *m, int n, char *out, size_t cap) {
     qsort(m, n, sizeof *m, member_cmp);
     size_t len = 0;
@@ -198,7 +177,6 @@ static void hmac_hex(const char *data, size_t n, char out[65]) {
     hexify(mac, 32, out);
 }
 
-/* Signed message: members + "mac" over the canonical body without "mac". */
 static int signed_message(member_t *m, int n, char *out, size_t cap) {
     if (canonical(m, n, g_work, sizeof g_work) < 0) return -1;
     char mac[65], quoted[68];
@@ -223,10 +201,6 @@ static void gcm_nonce(int sequence, uint8_t nonce[12]) {
     for (int i = 0; i < 8; i++) nonce[11 - i] = (uint8_t)((uint64_t)sequence >> (8 * i));
 }
 
-/* ---------------------------------------------------------------- MQTT and Wi-Fi */
-
-/* esp-mqtt does not expose its socket; find the TCP connection to the broker and disable Nagle,
- * otherwise a small publish can wait for the delayed ACK of the previous segment. */
 static void disable_nagle(void) {
     for (int fd = 0; fd < 64; fd++) {
         struct sockaddr_in peer;
@@ -303,7 +277,6 @@ static void connect_network(void) {
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &config));
     ESP_ERROR_CHECK(esp_wifi_start());
     xEventGroupWaitBits(g_events, EV_WIFI, false, true, portMAX_DELAY);
-    /* Modem sleep would add up to a beacon interval to every round trip. */
     esp_wifi_set_ps(WIFI_PS_NONE);
     wifi_ap_record_t ap;
     if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK)
@@ -322,7 +295,7 @@ static void connect_network(void) {
     esp_mqtt_client_config_t mqtt = {
         .broker.address.uri = MQTT_URI,
         .broker.verification.certificate = CA_PEM,
-        .broker.verification.common_name = "mosquitto", /* certificate name, address differs */
+        .broker.verification.common_name = "mosquitto", 
         .credentials.username = MQTT_USERNAME,
         .credentials.client_id = client_id,
         .credentials.authentication.password = MQTT_PASSWORD,
@@ -345,7 +318,6 @@ static void drain_inbox(void) {
     while (xQueueReceive(g_inbox, &msg, 0) == pdTRUE) free(msg.data);
 }
 
-/* Wait for a message of the given kind; the caller frees *out. */
 static int wait_kind(const char *kind, message_t *out, int64_t deadline_us) {
     while (esp_timer_get_time() < deadline_us) {
         TickType_t wait = pdMS_TO_TICKS((deadline_us - esp_timer_get_time()) / 1000 + 1);
@@ -364,7 +336,6 @@ static void memory(const char *phase) {
            (unsigned)(PROTO_STACK - uxTaskGetStackHighWaterMark(NULL)));
 }
 
-/* ---------------------------------------------------------------- KEM */
 
 static int encapsulate(const char *alg, size_t pk_len, size_t *ct_len, size_t *ss_len) {
     if (!strcmp(alg, "ml-kem-768")) {
@@ -379,8 +350,7 @@ static int encapsulate(const char *alg, size_t pk_len, size_t *ct_len, size_t *s
         *ss_len = PQCLEAN_HQC128_CLEAN_CRYPTO_BYTES;
         return PQCLEAN_HQC128_CLEAN_crypto_kem_enc(g_ct, g_ss, g_pk);
     }
-    /* X25519 as a KEM (RFC 7748, Monocypher): ciphertext = ephemeral public key,
-     * secret = X25519(ephemeral, gateway key). ~5.7x faster than mbedTLS on the ESP32. */
+
     if (pk_len != 32) return -1;
     uint8_t ephemeral[32];
     esp_fill_random(ephemeral, sizeof ephemeral);
@@ -392,9 +362,6 @@ static int encapsulate(const char *alg, size_t pk_len, size_t *ct_len, size_t *s
     return 0;
 }
 
-/* ---------------------------------------------------------------- protocol */
-
-/* Decrypt a gateway record (direction "down") of the given kind and sequence. */
 static int open_down(const char *raw, const char *kind, int sequence, char *plain, size_t cap) {
     char value[80];
     long long v, seq;
@@ -463,7 +430,7 @@ static int handshake(const char *alg, handshake_t *result) {
     if (encapsulate(alg, pk_len, &ct_len, &ss_len)) return -4;
     result->encaps_ms = (esp_timer_get_time() - enc_start) / 1000.0;
 
-    /* exchange: base64 ciphertext, quoted, written straight into g_b64 */
+
     g_b64[0] = '"';
     int c = b64_encode(g_ct, ct_len, g_b64 + 1, sizeof g_b64 - 3);
     if (c < 0) return -5;
@@ -478,7 +445,6 @@ static int handshake(const char *alg, handshake_t *result) {
     if (n < 0) return -5;
     result->exchange_bytes = n;
 
-    /* Keys bound to the transcript: SHA-256 of canonical {"exchange": ..., "offer": ...}. */
     uint8_t digest[32], okm[64];
     mbedtls_sha256_context sha;
     mbedtls_sha256_init(&sha);
@@ -511,14 +477,13 @@ static int handshake(const char *alg, handshake_t *result) {
     return 0;
 }
 
-static double g_temperature, g_humidity; /* last simulated reading, shown in demo mode */
+static double g_temperature, g_humidity; 
 
 static int send_telemetry(int padding, double *rtt_ms, int *wire_bytes) {
     int sequence = ++g_session.sequence;
     struct timeval now;
     gettimeofday(&now, NULL);
-    /* Readings are simulated on the ESP32 (no sensor attached). Same payload shape as
-     * device.py: {"humidity","padding","temperature","ts"}. */
+
     g_humidity = 45 + (esp_random() % 1000) / 100.0 - 5;
     g_temperature = 22 + (esp_random() % 400) / 100.0 - 2;
     int plen = snprintf(g_payload, sizeof g_payload, "{\"humidity\":%.2f,\"padding\":\"",
@@ -575,7 +540,7 @@ static int send_telemetry(int padding, double *rtt_ms, int *wire_bytes) {
     return -3;
 }
 
-/* ---------------------------------------------------------------- experiment */
+
 
 static int run_handshake(const char *alg, int round) {
     handshake_t hs = {0};
@@ -588,14 +553,12 @@ static int run_handshake(const char *alg, int round) {
     return rc;
 }
 
-/* ---------------------------------------------------------------- live demonstration */
+
 
 #define DEMO_INTERVAL_MS 3000
 
-/* Continuous sensor: a reading every 3 s, keys 1/2/3 on the serial console switch the KEM
- * (new handshake), session renewed every 3 minutes like device.py. Runs until reset. */
 static void demo_loop(void) {
-    int alg = 1; /* ml-kem-768 */
+    int alg = 1; 
     int need_handshake = 1;
     int64_t next_reading = 0;
     printf("DEMO,tryb demonstracyjny: klawisze 1=x25519 2=ml-kem-768 3=hqc-128\n");
@@ -648,12 +611,10 @@ static void protocol_task(void *arg) {
     memory("connected");
     if ((intptr_t)arg == 'D') demo_loop();
 
-    /* 1. Handshake cost, order rotated every round. */
     for (int round = 1; round <= HS_ROUNDS; round++)
         for (int k = 0; k < 3; k++) run_handshake(ALGORITHMS[(round + k) % 3], round);
     memory("handshakes");
 
-    /* 2. Telemetry round trips per payload size, one fresh session per block. */
     for (int p = 0; p < (int)(sizeof PADDINGS / sizeof *PADDINGS); p++) {
         for (int k = 0; k < 3; k++) {
             const char *alg = ALGORITHMS[(p + k) % 3];
@@ -684,16 +645,13 @@ void app_main(void) {
     }
     g_events = xEventGroupCreate();
     g_inbox = xQueueCreate(8, sizeof(message_t));
-    /* Opening/closing the serial port resets the board; start only on an explicit command
-     * ('S' = measurement series, 'D' = live demo), so an accidental reset never runs a second
-     * session concurrently with another device using the same identity. */
+
     uart_driver_install(UART_NUM_0, 256, 0, 0, NULL, 0);
     printf("\nREADY\n");
     uint8_t command = 0;
     while (command != 'S' && command != 'D') uart_read_bytes(UART_NUM_0, &command, 1, portMAX_DELAY);
     printf("\nBEGIN\n");
     printf("INFO,free_heap_boot,%u\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
-    /* Allocate the big stack first, while the heap is still unfragmented. */
     if (xTaskCreatePinnedToCore(protocol_task, "pqc", PROTO_STACK, (void *)(intptr_t)command, 5,
                                 NULL, 1) != pdPASS) {
         printf("ERROR,cannot allocate %d byte protocol stack\n", PROTO_STACK);

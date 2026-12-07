@@ -1,5 +1,3 @@
-"""Idempotent local provisioning. Never print passwords or authentication keys."""
-
 import argparse
 import base64
 import datetime as dt
@@ -57,8 +55,6 @@ def prepare_runtime_access(root):
 
 
 def issue_tls(root):
-    """Create the private CA and broker certificate (RFC 5280 key identifiers included, which
-    strict verifiers such as Python 3.13's default context require)."""
     now = dt.datetime.now(dt.timezone.utc)
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
     ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "PQC IoT Lab CA")])
@@ -100,8 +96,6 @@ def issue_tls(root):
 
 
 def reissue_tls(root):
-    """Replace only the CA and broker certificate; MQTT passwords and the device PSK are kept.
-    Clients must be given the new public/ca.crt (Home Assistant: re-upload it)."""
     root = Path(root)
     if not (root / "manifest.json").exists():
         raise RuntimeError("Nothing to reissue: run provisioning first")

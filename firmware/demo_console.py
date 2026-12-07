@@ -1,11 +1,3 @@
-"""Live demonstration console for the ESP32 client (firmware/esp32-pqc-client).
-
-Resets the board, starts demo mode and shows its messages. Keys: 1 = X25519, 2 = ML-KEM-768,
-3 = HQC-128 (new handshake), q = quit. Quitting resets the board into its idle READY state.
-
-Usage: python demo_console.py --port COM6
-"""
-
 import argparse
 import sys
 import threading
@@ -18,7 +10,7 @@ SHOW = ("DEMO,", "NET,", "MEM,", "ERROR", "Guru", "Backtrace", "abort")
 
 def keys(port, stop):
     if not sys.stdin or not sys.stdin.isatty():
-        return  # no interactive console (e.g. output redirected): demo runs, keys unavailable
+        return  
     if sys.platform == "win32":
         import msvcrt
 
@@ -30,7 +22,7 @@ def keys(port, stop):
                 elif key in "123":
                     port.write(key.encode())
             time.sleep(0.05)
-    else:  # line-buffered fallback: type 1/2/3/q and press Enter
+    else:  
         for line in sys.stdin:
             key = line.strip()[:1]
             if key.lower() == "q":
@@ -47,7 +39,7 @@ def main():
     stop = threading.Event()
     with serial.Serial(args.port, 115200, timeout=0.5) as port:
         port.dtr = False
-        port.rts = True  # EN low: reset
+        port.rts = True  
         time.sleep(0.2)
         port.rts = False
         print("Klawisze: 1 = X25519, 2 = ML-KEM-768, 3 = HQC-128, q = koniec\n", flush=True)

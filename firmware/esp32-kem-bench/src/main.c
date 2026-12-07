@@ -1,14 +1,3 @@
-/*
- * ESP32 native KEM benchmark: X25519 (mbedTLS and Monocypher), ML-KEM-768 and HQC-128
- * (PQClean "clean").
- *
- * 1. Stack probe: every operation of every algorithm runs once in a fresh FreeRTOS task with a
- *    large stack; the task's stack high-water mark gives the peak stack the operation needs.
- *    PQClean allocates nothing on the heap, so stack is the memory that limits the device.
- * 2. Timing: warm-up, then N iterations of keygen/encaps/decaps with a shared-secret check.
- *
- * Results are printed as CSV lines (INFO, SIZE, STACK, TIME) and finish with "DONE".
- */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,7 +28,6 @@ static uint8_t g_eph_sk[32];
 #define WARMUP 2
 #define MAX_ITERATIONS 100
 
-/* Buffers sized for the largest scheme (HQC-128 / ML-KEM-768), kept off the task stacks. */
 static uint8_t g_pk[2400], g_sk[2400], g_ct[4433], g_ss_enc[64], g_ss_dec[64];
 
 static mbedtls_ecp_group g_grp;

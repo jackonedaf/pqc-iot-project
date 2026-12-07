@@ -39,7 +39,6 @@ class Transport:
             if reason_code.is_failure:
                 self.error = RuntimeError(f"MQTT connection refused: {reason_code}")
                 return
-            # paho leaves Nagle enabled; small handshake/ACK messages would wait for delayed ACKs.
             sock = client.socket()
             if sock is not None:
                 sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)

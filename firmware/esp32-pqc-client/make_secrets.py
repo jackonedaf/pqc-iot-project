@@ -1,10 +1,3 @@
-"""Generate src/secrets.h (gitignored) for the ESP32 client from the lab's runtime identity.
-
-Reads the sensor-01 identity created by provisioning (MQTT login, 32-byte PSK, CA certificate)
-and wifi.json (copy wifi.json.example and fill in the hotspot name and password).
-Never prints secrets.
-"""
-
 import argparse
 import json
 from pathlib import Path

@@ -19,7 +19,5 @@ topic read lab/gateway/status
 user healthcheck
 topic write healthcheck
 
-# Lab adversary may inject on the encrypted transport, but cannot publish verified states.
-# It does not receive the device authentication PSK or gateway credentials.
 user attacker
 topic readwrite pqc/v1/sensor-01/#

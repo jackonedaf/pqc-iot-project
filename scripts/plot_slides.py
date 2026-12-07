@@ -1,10 +1,3 @@
-"""16:9 graphics for the 10-minute presentation of preliminary results -> docs/slides/*.png.
-
-Large type, one message per image, no in-image title (the slide title carries the message).
-Colour follows the algorithm as in scripts/plot_hardware.py; every mark is labelled directly.
-Usage: python scripts/plot_slides.py [--results results] [--out docs/slides]
-"""
-
 import argparse
 import csv
 import glob
@@ -70,8 +63,6 @@ def hbars(ax, labels, values, colors, fmt, xmax):
     ax.tick_params(axis="x", labelsize=14, colors=MUTED)
 
 
-# --- 1. Architecture of the live setup --------------------------------------------------------
-
 def box(ax, x, y, w, h, title, sub, edge=INK, face="#f5f7fa", style="-"):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.12",
                                 linewidth=2.5, edgecolor=edge, facecolor=face, linestyle=style,
@@ -114,7 +105,6 @@ def architecture(out):
     arrow(ax, (8.5, 3.8), (9.2, 3.8), both=True)
     arrow(ax, (11.0, 2.9), (11.0, 2.45), color=BLUE)
 
-    # End-to-end PQC layer spanning sensor <-> gateway, above the broker
     ax.add_patch(FancyBboxPatch((0.3, 5.45), 12.5, 1.55, boxstyle="round,pad=0,rounding_size=0.15",
                                 linewidth=2.2, edgecolor=GREEN, facecolor=GREEN_BG, linestyle="--"))
     ax.text(6.55, 6.55, "Warstwa post-kwantowa end-to-end: ESP32 ↔ brama", ha="center",
@@ -127,8 +117,6 @@ def architecture(out):
          "Broker przekazuje pakiety, ale nie zna kluczy sesji: nawet przejęty Mosquitto widzi tylko "
          "szyfrogramy.")
 
-
-# --- 2. Handshake: Raspberry Pi vs ESP32 ------------------------------------------------------
 
 def handshake(out, r):
     final = read_csv(r / "esp32-final.csv")
@@ -170,8 +158,6 @@ def handshake(out, r):
          "Handshake raz na sesję (co 3 min).")
 
 
-# --- 3. Device cost: message size, stack, encapsulation time (small multiples) ----------------
-
 def cost(out, r):
     esp = read_csv(r / "esp32-kem-v2.csv")
     name = {"x25519": "x25519-monocypher"}
@@ -204,9 +190,6 @@ def cost(out, r):
          "ESP32 ma 520 KB RAM; HQC mieści się (szczyt stosu procesu protokołu 53 KB, min. wolna sterta "
          "35 KB).\nPQClean nie używa sterty. Mediany ze 100 (ML-KEM, X25519) i 20 (HQC) powtórzeń.")
 
-
-# --- 4. Telemetry RTT after the handshake ------------------------------------------------------
-
 def rtt(out, r):
     final = read_csv(r / "esp32-final.csv")
     paddings = [("0", "0 B"), ("1024", "1 KB"), ("4096", "4 KB")]
@@ -235,8 +218,6 @@ def rtt(out, r):
          "ESP32, mediany z 38–39 odczytów na słupek; AES-256-GCM + MQTT QoS 1 + TLS, do zaszyfrowanego "
          "potwierdzenia bramy.")
 
-
-# --- 5. Security checks ---------------------------------------------------------------------------
 
 def security(out):
     rows = [

@@ -1,5 +1,3 @@
-"""Verify that the lab adversary cannot write a Home Assistant state (MQTT v5)."""
-
 import queue
 
 from .discovery import STATE
@@ -15,7 +13,6 @@ def main():
     transport.client.on_publish = published
     try:
         transport.start()
-        # Invalid JSON, non-retained: a regression cannot leave a usable fake retained state.
         transport.publish(STATE, b"acl-probe")
         result = results.get(timeout=10)
         if result.value != 0x87:

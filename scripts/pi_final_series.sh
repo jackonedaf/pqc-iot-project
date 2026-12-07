@@ -1,8 +1,3 @@
-#!/usr/bin/env bash
-# Final measurement series for a Raspberry Pi sensor, mirroring the ESP32 client experiment:
-#   1. 30 rounds of one fresh handshake per KEM (order rotated each round);
-#   2. per payload size (0, 1024, 4096 B) and KEM: one session with 40 telemetry round trips.
-# Requires the device identity (MQTT_* / AUTH_KEY_FILE variables) and a reachable broker.
 set -euo pipefail
 OUT=${1:-results/pi-final}
 ALGS=(x25519 ml-kem-768 hqc-128)
