@@ -1,5 +1,3 @@
-"""Primitive microbenchmarks; these are not network or embedded measurements."""
-
 import argparse
 import csv
 from pathlib import Path

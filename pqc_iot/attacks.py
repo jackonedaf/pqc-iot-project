@@ -1,5 +1,3 @@
-"""Bounded injections on the lab's own encrypted topics, using a separate account."""
-
 import argparse
 import copy
 import json
@@ -65,9 +63,6 @@ def main():
         if packet is None:
             raise SystemExit("No matching traffic. Run sensor; kem-tamper requires a new handshake.")
         if args.mode == "replay":
-            # Replay an older record once a newer one was sent, in the same session or a later one.
-            # (A byte-identical copy of the newest record is treated as an MQTT redelivery and only
-            # re-acknowledged, so replaying it would prove nothing.)
             newer = None
             while newer is None and time.monotonic() < deadline:
                 try:
@@ -81,7 +76,6 @@ def main():
                     newer = candidate
             if newer is None:
                 raise SystemExit("No newer record observed; keep the sensor running.")
-        # Let the genuine record arrive first, then inject a single bounded adversarial packet.
         time.sleep(.5)
         while not incoming.empty():
             incoming.get_nowait()
@@ -91,7 +85,7 @@ def main():
             ciphertext[0] ^= 1
             forged["ciphertext"] = encode(bytes(ciphertext))
             if args.mode == "tamper":
-                forged["seq"] += 100000  # AEAD must reject before accepting this sequence.
+                forged["seq"] += 100000  
         transport.publish(UP, canonical(forged)).wait_for_publish(5)
         accepted = False
         until = time.monotonic() + 2

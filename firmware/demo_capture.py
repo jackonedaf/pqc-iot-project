@@ -1,12 +1,3 @@
-"""Record the whole live-demo scenario into one timestamped log (also a hands-free plan B).
-
-Runs the ESP32 in demo mode and, in order: ML-KEM-768 session and readings, a broker-side
-sniff, switch to HQC-128, X25519 and back to ML-KEM-768, a tamper and a replay attack, and
-finally appends the gateway log of the run. Requires the Compose stack to be up and COM port free.
-
-Usage: python firmware/demo_capture.py --port COM6 --out results/demo/demo-log.txt
-"""
-
 import argparse
 import queue
 import re
@@ -94,7 +85,7 @@ def main():
     stop = threading.Event()
     with serial.Serial(args.port, 115200, timeout=0.5) as port:
         port.dtr = False
-        port.rts = True  # EN low: reset
+        port.rts = True  
         time.sleep(0.2)
         port.rts = False
         threading.Thread(target=reader, args=(port, rec, stop), daemon=True).start()
@@ -122,7 +113,7 @@ def main():
         finally:
             stop.set()
             time.sleep(0.6)
-            port.rts = True  # leave the board idle in READY, not sending
+            port.rts = True  
             time.sleep(0.2)
             port.rts = False
     rec.section("6. Log bramy z tego przebiegu")

@@ -1,10 +1,3 @@
-"""Slide-ready figures from the hardware measurements in results/ -> docs/figures/*.png.
-
-Colour follows the algorithm in every figure (X25519 blue, ML-KEM-768 orange, HQC-128 aqua);
-values are labelled directly so identity never depends on colour alone.
-Usage: python scripts/plot_hardware.py [--results results] [--out docs/figures]
-"""
-
 import argparse
 import csv
 import glob

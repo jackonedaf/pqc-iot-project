@@ -1,7 +1,3 @@
-# Pre-demo check for the laptop (Windows). Starts what can be started and reports what cannot.
-# Usage (from the repository root):  powershell -ExecutionPolicy Bypass -File scripts\demo_check.ps1
-# ASCII only on purpose: Windows PowerShell 5.1 misreads UTF-8 scripts without a BOM.
-
 $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -15,16 +11,13 @@ function Report($ok, $what, $hint) {
     else { Write-Host "[BLAD]  $what" -ForegroundColor Red; if ($hint) { Write-Host "        -> $hint" }; $script:problems++ }
 }
 
-# 1. Hotspot (broker listens on its address, so it must be up before Docker starts the broker)
 $hs = Get-NetIPAddress -IPAddress $hotspot -ErrorAction SilentlyContinue
 Report ($null -ne $hs) "Hotspot mobilny aktywny ($hotspot)" "Ustawienia > Siec i Internet > Hotspot mobilny: wlacz (pasmo 2,4 GHz lub dowolne)"
 
-# 2. Internet (ESP32 and Pi take their clock from pool.ntp.org through the hotspot)
 $net = Test-Connection -ComputerName 1.1.1.1 -Count 1 -Quiet -ErrorAction SilentlyContinue
 $dns = $null -ne (Resolve-DnsName pool.ntp.org -ErrorAction SilentlyContinue)
 Report ($net -and $dns) "Internet na laptopie (synchronizacja czasu ESP32 i Pi)" "Polacz laptop z internetem (eduroam / telefon). Bez czasu brama odrzuci powitania."
 
-# 3. Docker engine
 docker info --format "{{.ServerVersion}}" 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "        uruchamiam Docker Desktop..."
@@ -34,7 +27,6 @@ if ($LASTEXITCODE -ne 0) {
 }
 Report ($LASTEXITCODE -eq 0) "Docker Desktop dziala" "Uruchom Docker Desktop recznie i powtorz skrypt"
 
-# 4. Lab stack without the simulated sensor (the ESP32 / Pi use the same sensor-01 identity)
 if ($hs -and $LASTEXITCODE -eq 0) {
     docker compose stop sensor 2>$null | Out-Null
     docker compose up -d mosquitto gateway homeassistant 2>$null | Out-Null
@@ -51,20 +43,17 @@ if ($hs -and $LASTEXITCODE -eq 0) {
     Report (-not $sensor) "Symulowany czujnik zatrzymany" "docker compose stop sensor"
 }
 
-# 5. Home Assistant reachable and connected to the broker
 try { $ha = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 http://localhost:8123).StatusCode -eq 200 } catch { $ha = $false }
 Report $ha "Home Assistant: http://localhost:8123" "docker compose up -d homeassistant"
-# HA keeps one long connection: look for its login since the broker started, and for TLS errors
-# in the last two minutes (HA retries every ~10 s when it still has an old CA certificate).
+
 $haLogin = docker compose logs mosquitto --no-log-prefix 2>$null | Select-String "u'homeassistant'"
 $tlsErrors = docker compose logs mosquitto --since 2m --no-log-prefix 2>$null | Select-String "alert decrypt error|certificate unknown|unknown ca"
 Report ($haLogin.Count -gt 0 -and $tlsErrors.Count -eq 0) "Home Assistant polaczony z brokerem" "W HA: Ustawienia > Urzadzenia i uslugi > MQTT > Skonfiguruj ponownie > wgraj runtime\public\ca.crt (haslo bez zmian)"
 
-# 6. ESP32 on USB
+
 $com = Get-CimInstance Win32_SerialPort -ErrorAction SilentlyContinue | Where-Object { $_.Description -match "CP210" }
 Report ($null -ne $com) ("ESP32 podlaczony (" + ($com.DeviceID -join ",") + ")") "Podlacz ESP32 kablem USB z transmisja danych"
 
-# 7. Raspberry Pi (optional): found on the hotspot by its MAC prefix 2C:CF:67
 if ($hs) {
     $pings = 2..254 | ForEach-Object { [System.Net.NetworkInformation.Ping]::new().SendPingAsync("192.168.137.$_", 500) }
     [System.Threading.Tasks.Task]::WaitAll($pings)
@@ -79,9 +68,9 @@ if ($hs) {
 
 Write-Host ""
 if ($problems -eq 0) {
-    Write-Host "Wszystko gotowe. Pokaz ESP32:  python firmware\demo_console.py --port COM6" -ForegroundColor Green
+    Write-Host "Pokaz ESP32:  python firmware\demo_console.py --port COM6" -ForegroundColor Green
     Write-Host "Logi bramy:                   docker compose logs -f gateway"
     Write-Host "Atak replay / tamper:         docker compose --profile tools run --rm --no-deps attacks python -m pqc_iot.attacks --mode replay"
 } else {
-    Write-Host "Problemy: $problems. Popraw je i uruchom skrypt ponownie." -ForegroundColor Red
+    Write-Host "Problemy: $problems." -ForegroundColor Red
 }

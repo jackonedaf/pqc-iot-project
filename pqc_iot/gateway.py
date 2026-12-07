@@ -22,7 +22,7 @@ class Gateway:
         self.session = None
         self.rejected = 0
         self.duplicates = 0
-        self.last_accepted = None  # (raw packet, ack) of the newest accepted record
+        self.last_accepted = None 
         self.last_data = 0
         self.last_hello = 0
         self.seen_nonces = {}
@@ -58,8 +58,6 @@ class Gateway:
             if self.session is None:
                 raise ProtocolError("no session")
             if self.last_accepted and bytes(raw) == self.last_accepted[0]:
-                # MQTT QoS 1 redelivers a publish whose PUBACK was lost. Repeat the same ACK
-                # bytes; no state changes and nothing is re-encrypted.
                 self.duplicates += 1
                 self.publish(DOWN, self.last_accepted[1])
                 LOG.info("Duplicate of last record re-acknowledged (%d)", self.duplicates)

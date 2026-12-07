@@ -17,3 +17,4 @@ firmware/*/sdkconfig.*
 runtime-backup*/
 firmware/*/src/secrets.h
 firmware/*/wifi.json
+scripts/matlab/*

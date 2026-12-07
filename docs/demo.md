@@ -1,18 +1,18 @@
 # Pokaz na żywo: ESP32 → MQTT/TLS → brama PQC → Home Assistant
 
-## Przygotowanie (raz, przed pokazem)
+## Przygotowanie 
 
-1. Hotspot Windows włączony, **oszczędzanie energii hotspotu wyłączone** (inaczej sam się wyłącza).
+1. Hotspot Windows włączony, oszczędzanie energii hotspotu wyłączone (inaczej sam się wyłącza).
 2. Laptop ma internet (ESP32 synchronizuje zegar przez NTP; bez tego brama odrzuci `hello`).
 3. Docker Desktop uruchomiony, potem:
    ```powershell
    .\scripts\demo_check.ps1
    ```
-   Wszystkie pozycje OK, w tym „HA zalogowany do brokera". Raspberry Pi **wyłączone** (ma tę samą
+   Wszystkie pozycje OK, w tym „HA zalogowany do brokera". Raspberry Pi wyłączone (ma tę samą
    tożsamość `sensor-01` co ESP32).
 4. Przeglądarka: `http://localhost:8123` → pasek boczny **MQTT + PQC**.
 
-## Przebieg (2–3 min)
+## Przebieg
 
 | Krok | Polecenie | Co widać |
 |---|---|---|
@@ -24,14 +24,6 @@
 | Koniec | `q` w konsoli | ESP32 resetuje się do stanu READY i nic nie wysyła. |
 
 Log bramy na żywo (drugie okno): `docker compose logs -f --no-log-prefix gateway`.
-
-## Plan B
-
-- Cały scenariusz automatycznie, z zapisem logu:
-  `python firmware\demo_capture.py --port COM6 --out results\demo\demo-log.txt`.
-- Nagrany log z próby: [demo-log-2026-12-06.txt](demo-log-2026-12-06.txt); zrzuty ekranu w slajdach.
-- ESP32 nie łączy się z Wi-Fi: zbliż go do laptopa (słaby sygnał -80 dBm), naciśnij EN, uruchom
-  konsolę ponownie.
 
 ## Co dzieje się po naciśnięciu 1/2/3
 
