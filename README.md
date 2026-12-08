@@ -1,12 +1,11 @@
 # Bezpieczna komunikacja IoT — MQTT + PQC
+- Aleksander Brzykcy
+- Michał Chmiel
+- Mateusz Sznurawa
 
-Implementacja koncepcji z `bezpieczna_komunikacja_IoT_MQTT+PQC_zalozenia.pdf`.
-Jeden Docker Compose uruchamia **Eclipse Mosquitto, Home Assistant, bramę kryptograficzną i symulator czujnika**.
-Wykorzystuje rzeczywiste **ML-KEM-768, HQC-128 i X25519**, HKDF-SHA256 oraz AES-256-GCM.
-Zawiera benchmarki CSV, raport z wykresami i scenariusze MITM/replay.
-
-To laboratorium badawcze. Symulator zastępuje fizyczny czujnik; pomiary na ESP32/Raspberry Pi wymagają
-uruchomienia na tym sprzęcie. Wyników z komputera nie należy opisywać jako wyników ESP32.
+Implementacja polega na Docker Compose, który uruchamia **Eclipse Mosquitto, Home Assistant, bramę kryptograficzną i symulator czujnika**.
+Wykorzystuje rzeczywiste algorytmy **ML-KEM-768, HQC-128 i X25519**, HKDF-SHA256 oraz AES-256-GCM.
+Zaimplementowano benchmarki, scenariusze ataków MITM/replay oraz skrypty akwizycji danych.
 
 ```mermaid
 flowchart LR
@@ -31,16 +30,6 @@ docker compose ps
 docker compose logs -f gateway sensor
 ```
 
-W Linux/macOS zamiast `Copy-Item` użyj `cp .env.example .env`.
-
-Usługa `provision` kończy pracę kodem 0 po utworzeniu losowych haseł MQTT, 32-bajtowego klucza
-uwierzytelnienia urządzenia, prywatnego CA i certyfikatu brokera. Kolejne uruchomienia zachowują tożsamości.
-Sekrety trafiają do ignorowanego przez Git `runtime/`; nie publikuj tego katalogu.
-Niekompletne przygotowanie kończy się błędem zamiast cichego zastąpienia kluczy.
-Pliki są czytelne dla grupy wskazanej przez `RUNTIME_GID` (domyślnie `1000`), aby można
-było korzystać z nich z hosta. Na Linuksie ustaw w `.env` wynik `id -g`, jeśli Twoja
-podstawowa grupa ma inny GID.
-
 - Home Assistant: **http://localhost:8123**.
 - Broker: **localhost:8883**, wyłącznie TLS, uwierzytelnianie i ACL; CA: `runtime/public/ca.crt`.
 - W sieci Compose broker ma nazwę **mosquitto**, a nie `localhost`.
@@ -60,8 +49,7 @@ podstawowa grupa ma inny GID.
    opóźnienie według zegara i licznik odrzuceń.
 
 Połączenie z brokerem jest konfigurowane przez wspierany interfejs integracji MQTT; konfiguracja YAML
-zawiera dashboard. Nie edytujemy wewnętrznych plików `.storage` HA. Jeśli HA miał już encje o tych samych
-nazwach, dopasuj ich identyfikatory w dashboardzie.
+zawiera dashboard. Nie edytujemy wewnętrznych plików `.storage` HA. 
 
 ## Zmiana algorytmu
 
@@ -87,8 +75,6 @@ Powstaje `results/crypto.csv`: czasy generacji kluczy, enkapsulacji, dekapsulacj
 szyfrowania i deszyfrowania; rozmiary kluczy i szyfrogramu KEM; czas CPU procesu; RSS przed i po iteracji;
 informacje o hoście, systemie i Pythonie. Przed pomiarem są 3 pomijane iteracje rozgrzewki dla
 każdego algorytmu/rozmiaru (`--warmup`). Plik `crypto.csv` jest nadpisywany przy kolejnym badaniu.
-RSS jest pamięcią całego procesu w dwóch punktach, **nie szczytową alokacją algorytmu**.
-Pomiar CPU obejmuje proces; w kliencie również wątek obsługi MQTT.
 
 Badanie sieciowe dla wszystkich algorytmów i rozmiarów dopełnienia:
 
@@ -117,8 +103,7 @@ RTT korzysta z monotonicznego zegara klienta i obejmuje szyfrowanie, MQTT/TLS, b
 `clock_latency_ms` to różnica zegarów klienta i bramy; na różnych urządzeniach wymaga synchronizacji NTP
 i nie stanowi dokładnego pomiaru jednokierunkowego bez analizy błędu synchronizacji.
 Brak ACK oznacza niepotwierdzoną próbę, a nie dowód utraty pakietu IP (MQTT QoS 1 retransmituje).
-Rozmiary nie obejmują nagłówków MQTT/TCP/TLS. Do badania ruchu sieciowego użyj dodatkowo tcpdump/Wireshark.
-Raport łączy pliki `device-*.csv` w katalogu; archiwizuj poprzednie serie osobno.
+Rozmiary nie obejmują nagłówków MQTT/TCP/TLS. 
 
 ## Testy bezpieczeństwa
 
@@ -132,20 +117,12 @@ docker compose --profile tools run --rm attacks python -m pqc_iot.check_acl
 Scenariusze replay i tamper wymagają działającego symulatora i wstrzykują jeden pakiet do własnego laboratorium.
 Osobne konto `attacker` może czytać i modyfikować transport szyfrowany, ale nie zna PSK ani loginu bramy
 i nie ma dostępu do zapisu zweryfikowanych stanów HA.
-Sprawdź `docker compose logs gateway` — licznik odrzuceń ma wzrosnąć; kolejny prawidłowy odczyt
-aktualizuje ten licznik w HA. Brak ACK w narzędziu jest obserwacją, nie samodzielnym dowodem ochrony.
 
 Test manipulacji wymianą KEM uruchom w drugim terminalu przed restartem symulatora:
 
 ```powershell
 docker compose --profile tools run --rm attacks python -m pqc_iot.attacks --mode kem-tamper --timeout 90
 ```
-
-W pierwszym terminalu: `docker compose restart sensor`. Narzędzie przechwytuje wymianę i zmienia
-szyfrogram bez poprawnego MAC. Deterministyczne testy automatyczne dodatkowo sprawdzają podmianę
-klucza publicznego i algorytmu w ofercie KEM, zły PSK, cudzy nonce, manipulację nagłówkami AES-GCM,
-powtórzenie telemetrii, wygaśnięcie sesji i restart bramy.
-Szczegóły i granice ochrony opisuje [model zagrożeń](docs/threat-model.md).
 
 ## Raspberry Pi i ESP32
 
@@ -163,13 +140,10 @@ export AUTH_KEY_FILE=<sciezka-do-auth.key-urzadzenia>
 python -m pqc_iot.device --algorithm hqc-128 --count 100
 ```
 
-Aby urządzenia z sieci (np. hotspota laptopa) dotarły do brokera, ustaw w `.env`
+Aby urządzenia z sieci (np. hotspota laptopa) dotarły do brokera, należy ustawić w `.env`
 `MQTT_BIND=<adres-laptopa-w-tej-sieci>` i `docker compose up -d mosquitto`. Certyfikat jest wystawiony
 na nazwę `mosquitto`, więc na Pi dodaj do `/etc/hosts` wpis `<adres-laptopa> mosquitto` (weryfikacja
 TLS pozostaje włączona). Seria pomiarowa z rotacją algorytmów: `scripts/pi_final_series.sh`.
-Środowiska utworzone przed 6.12.2026 mają certyfikaty odrzucane przez Pythona 3.13; wymień je bez
-zmiany haseł i PSK: `docker compose run --rm --no-deps provision python -m pqc_iot.provision
---root /runtime --reissue-tls`, a następnie wgraj nowy `runtime/public/ca.crt` w integracji MQTT HA.
 
 ESP32 (`firmware/`, PlatformIO + ESP-IDF):
 
@@ -202,12 +176,10 @@ ponowne połączenie i subskrypcje. `docker compose ps` pokazuje stan healthchec
 
 `docker compose down` zatrzymuje stos i zachowuje dane. Zmiana haseł/CA wymaga zaplanowanej rotacji
 `runtime/` i ponownej konfiguracji MQTT w HA; nie usuwaj sekretów przy zwykłym restarcie.
-Certyfikat serwera wygasa po 825 dniach. Przy zmianie uprawnień lub niekompletnym `runtime/` sprawdź
-logi `provision` i przywróć spójną kopię katalogu. Przy badaniach na Linuxie usługi aplikacji używają UID 10001.
+Certyfikat serwera wygasa po 825 dniach. 
 
 Dokumentacja referencyjna:
 [Mosquitto](https://mosquitto.org/man/mosquitto-conf-5.html),
 [MQTT w Home Assistant](https://www.home-assistant.io/integrations/mqtt/),
 [Home Assistant Container](https://www.home-assistant.io/installation/linux),
 [API pqcrypto 0.3.4](https://pypi.org/project/pqcrypto/0.3.4/).
-Wersje zależności są przypięte, w tym API `pqcrypto` (nowsze 1.x ma inne nazwy funkcji).
